@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Bài kiểm tra trực tuyến</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f9f9f9; }
+    h1, h2 { text-align: center; }
+    .hidden { display: none; }
+    .question { margin-bottom: 20px; padding: 15px; background: #fff; border-radius: 8px; box-shadow: 0 0 5px #ccc; }
+    button { padding: 10px 20px; margin: 10px 5px; border: none; border-radius: 6px; cursor: pointer; background: #4CAF50; color: white; font-size: 16px; }
+    button:hover { background: #45a049; }
+    .result { margin-top: 20px; padding: 15px; background: #e8f5e9; border-radius: 8px; }
+    .wrong { color: red; }
+    .correct { color: green; }
+  </style>
+</head>
+<body>
+
+  <h1>Bài kiểm tra Chủ đề 1</h1>
+
+  <!-- Form nhập thông tin -->
+  <div id="student-info">
+    <label>Họ và tên: <input type="text" id="studentName"></label><br><br>
+    <label>Lớp: <input type="text" id="studentClass"></label><br><br>
+    <button onclick="startQuiz()">Bắt đầu làm bài</button>
+  </div>
+
+  <!-- Khu vực hiển thị câu hỏi -->
+  <form id="quizForm" class="hidden">
+    <div id="questions"></div>
+    <button type="button" onclick="submitQuiz()">Nộp bài</button>
+  </form>
+
+  <!-- Kết quả -->
+  <div id="result" class="result hidden"></div>
+
+<script>
+  // ===== Dữ liệu câu hỏi =====
+  const questions = [
+    { id: 1, type: "mcq", text: "Tuổi dậy thì thường bắt đầu từ khoảng bao nhiêu tuổi?", options: ["5-7", "8-15", "16-20", "Trên 20"], correct: 1 },
+    { id: 2, type: "mcq", text: "Điều nào sau đây là sự thay đổi về thể chất ở tuổi dậy thì?", options: ["Mọc răng sữa", "Tăng chiều cao nhanh", "Giảm cân", "Tóc đổi màu"], correct: 1 },
+    { id: 3, type: "mcq", text: "Điều nào KHÔNG phải thay đổi tâm sinh lý tuổi dậy thì?", options: ["Dễ xúc động", "Thích thể hiện bản thân", "Thích chơi đồ chơi như trẻ nhỏ", "Quan tâm ngoại hình"], correct: 2 },
+    { id: 4, type: "mcq", text: "Khi gặp môi trường học tập mới, điều gì giúp em thích nghi tốt hơn?", options: ["Ít giao tiếp", "Tham gia hoạt động", "Không tham gia CLB", "Ngồi im lặng"], correct: 1 },
+    { id: 5, type: "mcq", text: "Điều nào sau đây là năng lực chung cần phát triển?", options: ["Tự học", "Tự phục vụ bản thân", "Ngủ đủ giấc", "Xem tivi"], correct: 0 },
+    { id: 6, type: "mcq", text: "Thầy cô ở THCS khác tiểu học ở điểm nào?", options: ["Mỗi môn có một giáo viên riêng", "Một thầy cô dạy tất cả", "Không cần học", "Chỉ học 1 môn"], correct: 0 },
+    { id: 7, type: "mcq", text: "Khi thấy bạn buồn, em nên làm gì?", options: ["Chia sẻ, an ủi", "Trêu chọc", "Phớt lờ", "Kể với mọi người"], correct: 0 },
+    { id: 8, type: "mcq", text: "Một cách điều chỉnh cảm xúc khi tức giận là:", options: ["La hét", "Hít thở sâu", "Đập đồ", "Giữ trong lòng"], correct: 1 },
+    { id: 9, type: "mcq", text: "Khám phá bản thân giúp em:", options: ["Tự hiểu mình hơn", "Chán nản", "Mất tự tin", "Không cần cố gắng"], correct: 0 },
+    { id: "10a", type: "tf", text: "Tuổi dậy thì chỉ có ở nam giới.", correct: false },
+    { id: "10b", type: "tf", text: "Tham gia hoạt động ở trường giúp em tự tin hơn.", correct: true },
+    { id: "10c", type: "tf", text: "Khi tức giận, đập phá đồ vật là cách giải tỏa tốt.", correct: false },
+    { id: "10d", type: "tf", text: "Tự nhận xét điểm mạnh, điểm yếu giúp bản thân tiến bộ hơn.", correct: true }
+  ];
+
+  // ===== Hàm xáo trộn =====
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  let shuffledQuestions = [];
+  let attemptCount = 0; // số lần đã làm
+  let scores = []; // lưu điểm từng lần
+
+  function startQuiz() {
+    const name = document.getElementById("studentName").value.trim();
+    const cls = document.getElementById("studentClass").value.trim();
+    if (!name || !cls) {
+      alert("Vui lòng nhập Họ tên và Lớp trước khi làm bài!");
+      return;
+    }
+
+    document.getElementById("student-info").classList.add("hidden");
+    document.getElementById("quizForm").classList.remove("hidden");
+    document.getElementById("result").classList.add("hidden");
+
+    // Xáo trộn câu hỏi
+    shuffledQuestions = shuffle([...questions]);
+
+    const quizDiv = document.getElementById("questions");
+    quizDiv.innerHTML = "";
+
+    shuffledQuestions.forEach((q, index) => {
+      let html = `<div class="question"><b>Câu ${index+1}:</b> ${q.text}<br>`;
+      if (q.type === "mcq") {
+        let options = shuffle([...q.options]);
+        options.forEach(opt => {
+          html += `<label><input type="radio" name="q${q.id}" value="${opt}"> ${opt}</label><br>`;
+        });
+      } else if (q.type === "tf") {
+        html += `<label><input type="radio" name="q${q.id}" value="true"> Đúng</label><br>`;
+        html += `<label><input type="radio" name="q${q.id}" value="false"> Sai</label><br>`;
+      }
+      html += "</div>";
+      quizDiv.innerHTML += html;
+    });
+  }
+
+  function submitQuiz() {
+    attemptCount++;
+    const name = document.getElementById("studentName").value;
+    const cls = document.getElementById("studentClass").value;
+    let score = 0;
+    let output = `<h2>Kết quả lần ${attemptCount} của ${name} - Lớp ${cls}</h2>`;
+    output += "<ul>";
+
+    shuffledQuestions.forEach((q, index) => {
+      const selected = document.querySelector(`input[name="q${q.id}"]:checked`);
+      let answer = selected ? selected.value : "Chưa trả lời";
+      let correctAnswer;
+
+      if (q.type === "mcq") {
+        correctAnswer = q.options[q.correct];
+        if (answer === correctAnswer) score += 1;
+      } else if (q.type === "tf") {
+        correctAnswer = q.correct ? "true" : "false";
+        if (answer === correctAnswer) score += 0.25;
+      }
+
+      output += `<li><b>Câu ${index+1}:</b> ${q.text}<br>`;
+      output += `- Bạn chọn: <span class="${answer===correctAnswer?'correct':'wrong'}">${answer}</span><br>`;
+      output += `- Đáp án đúng: <span class="correct">${correctAnswer}</span></li><br>`;
+    });
+
+    output += "</ul>";
+    output += `<h3>Điểm lần ${attemptCount}: ${score.toFixed(2)} / 10</h3>`;
+    scores.push(score);
+
+    document.getElementById("quizForm").classList.add("hidden");
+    const resultDiv = document.getElementById("result");
+    resultDiv.classList.remove("hidden");
+
+    if (attemptCount < 2) {
+      output += `<button onclick="startQuiz()">Làm lại lần ${attemptCount+1}</button>`;
+    } else {
+      const maxScore = Math.max(...scores).toFixed(2);
+      output += `<p><b>Bạn đã hết số lần làm lại (tối đa 2 lần).</b></p>`;
+      output += `<p>Điểm lần 1: ${scores[0].toFixed(2)} / 10</p>`;
+      output += `<p>Điểm lần 2: ${scores[1].toFixed(2)} / 10</p>`;
+      output += `<h3>Điểm cao nhất: ${maxScore} / 10</h3>`;
+    }
+
+    resultDiv.innerHTML = output;
+  }
+</script>
+</body>
+</html>
